@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>La Machine à Fonctions</title>
+<style>
+  :root {
+    --brass: #d4a656;
+    --brass-light: #f5d796;
+    --teal-dark: #10242c;
+    --panel-bg: rgba(16, 30, 38, 0.84);
+    --amber: #ffbe55;
+    --blue-glow: #58c8ff;
+    --gold-glow: #ffd466;
+    --danger: #ff5c5c;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #0d161b;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+    color: #f4efe6;
+    touch-action: none;
+  }
+
+  /* Main viewport wrapper */
+  .app-shell {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at center, #1b2830 0%, #0a1014 100%);
+  }
+
+  /* Exact 16:9 stage locked to the illustration */
+  .stage {
+    position: relative;
+    width: min(100vw, calc(100dvh * 16 / 9));
+    height: min(100dvh, calc(100vw * 9 / 16));
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    background: #1a2328;
+  }
+
+  .stage.rumble {
+    animation: machineRumble 0.14s infinite linear;
+  }
+
+  @keyframes machineRumble {
+    0%   { transform: translate(0px, 0px); }
+    25%  { transform: translate(-2px, 1.5px); }
+    50%  { transform: translate(2px, -1px); }
+    75%  { transform: translate(-1.5px, -1.5px); }
+    100% { transform: translate(1.5px, 1px); }
+  }
+
+  #bg-image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    display: block;
+  }
+
+  /* High-DPI Canvas for wheel labels, vortex, gauge, steam, numbers, sparks */
+  #fx-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Interactive Wheel Touch Zone (left) */
+  #wheel-hotspot {
+    position: absolute;
+    left: 4.5%;
+    top: 23%;
+    width: 24.5%;
+    height: 55%;
+    border-radius: 50%;
+    cursor: grab;
+    z-index: 6;
+    touch-action: none;
+  }
+  #wheel-hotspot:active {
+    cursor: grabbing;
+  }
+
+  /* Selected value badge near wheel */
+  .wheel-controls {
+    position: absolute;
+    left: 2.2%;
+    bottom: 2.4%;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(212, 166, 86, 0.55);
+    border-radius: 14px;
+    padding: 8px 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    max-width: 34%;
+  }
+
+  .wheel-top-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .x-label {
+    font-weight: 700;
+    font-size: clamp(12px, 1.3vw, 17px);
+    color: var(--blue-glow);
+    white-space: nowrap;
+  }
+
+  .x-input {
+    width: clamp(72px, 8.5vw, 115px);
+    background: rgba(8, 18, 24, 0.9);
+    border: 1.5px solid rgba(88, 200, 255, 0.55);
+    border-radius: 9px;
+    color: #ffffff;
+    font-size: clamp(13px, 1.4vw, 18px);
+    font-weight: 700;
+    padding: 5px 8px;
+    text-align: center;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .x-input:focus {
+    border-color: var(--blue-glow);
+    box-shadow: 0 0 10px rgba(88, 200, 255, 0.45);
+  }
+
+  .nudge-btn {
+    min-width: 34px;
+    min-height: 34px;
+    border-radius: 9px;
+    border: 1px solid rgba(212, 166, 86, 0.5);
+    background: rgba(212, 166, 86, 0.16);
+    color: var(--brass-light);
+    font-size: 18px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s, background 0.15s;
+  }
+  .nudge-btn:active {
+    transform: scale(0.92);
+    background: rgba(212, 166, 86, 0.35);
+  }
+
+  .mode-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .mode-pill {
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.07);
+    color: #d9d4c7;
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: clamp(10px, 0.95vw, 12.5px);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .mode-pill.active {
+    background: rgba(88, 200, 255, 0.25);
+    border-color: var(--blue-glow);
+    color: #ffffff;
+  }
+
+  /* 5 Function Buttons aligned directly on the illustration keys */
+  .fn-hotspot {
+    position: absolute;
+    transform: translate(-50%, -50%) rotate(-13deg) skewX(14deg);
+    width: 4.3%;
+    height: 5.8%;
+    border-radius: 7px;
+    border: 2px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    z-index: 8;
+    transition: all 0.16s ease;
+    padding: 0;
+  }
+
+  .fn-hotspot:hover {
+    background: rgba(255, 210, 115, 0.18);
+  }
+
+  .fn-hotspot.active {
+    background: radial-gradient(circle, rgba(255, 214, 112, 0.58) 0%, rgba(255, 168, 52, 0.32) 70%, transparent 100%);
+    border-color: rgba(255, 224, 145, 0.9);
+    box-shadow: 0 0 18px 5px rgba(255, 184, 65, 0.72), inset 0 0 10px rgba(255, 244, 200, 0.65);
+  }
+
+  .fn-hotspot:active {
+    transform: translate(-50%, -46%) rotate(-13deg) skewX(14deg) scale(0.95);
+  }
+
+  /* Exact calibrated positions from machine.jpg */
+  #btn-fn-0 { left: 54.8%; top: 74.3%; } /* f(x) Mystère / Perso */
+  #btn-fn-1 { left: 59.1%; top: 73.3%; } /* 2x+1 */
+  #btn-fn-2 { left: 63.4%; top: 72.2%; } /* x² */
+  #btn-fn-3 { left: 67.4%; top: 71.3%; } /* √x */
+  #btn-fn-4 { left: 71.2%; top: 70.3%; } /* 1/x */
+
+  /* Green Launch Button aligned at cx=65.9%, cy=57.3% */
+  #launch-btn {
+    position: absolute;
+    left: 65.9%;
+    top: 57.3%;
+    transform: translate(-50%, -50%);
+    width: 7.2%;
+    height: 11.2%;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle, rgba(90, 255, 130, 0.25) 0%, rgba(30, 210, 80, 0.05) 65%, transparent 100%);
+    cursor: pointer;
+    z-index: 9;
+    transition: transform 0.12s ease, box-shadow 0.2s ease;
+    animation: greenPulse 2.2s infinite ease-in-out;
+  }
+
+  @keyframes greenPulse {
+    0%, 100% { box-shadow: 0 0 14px 3px rgba(64, 245, 115, 0.35); }
+    50%      { box-shadow: 0 0 28px 9px rgba(64, 245, 115, 0.68); }
+  }
+
+  #launch-btn:active, #launch-btn.pressed {
+    transform: translate(-50%, -47%) scale(0.92);
+    box-shadow: 0 0 36px 14px rgba(100, 255, 145, 0.9);
+  }
+
+  #launch-btn:disabled {
+    cursor: wait;
+    animation: none;
+    box-shadow: 0 0 18px 6px rgba(255, 196, 80, 0.55);
+  }
+
+  /* Top HUD bar */
+  .top-hud {
+    position: absolute;
+    top: 1.8%;
+    left: 2%;
+    right: 2%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .active-fn-pill {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(212, 166, 86, 0.6);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: clamp(13px, 1.45vw, 19px);
+    font-weight: 700;
+    color: var(--brass-light);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .active-fn-pill .formula {
+    color: #ffffff;
+  }
+
+  .hud-btn {
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(212, 166, 86, 0.45);
+    border-radius: 999px;
+    color: #f4efe6;
+    padding: 7px 12px;
+    font-size: clamp(12px, 1.15vw, 15px);
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    transition: transform 0.1s, border-color 0.15s;
+  }
+  .hud-btn:active {
+    transform: scale(0.95);
+  }
+  .hud-btn.accent {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  /* History bar (bottom center-right, avoids overlapping basket) */
+  .history-bar {
+    position: absolute;
+    left: 37.5%;
+    bottom: 2.2%;
+    max-width: 39%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    z-index: 12;
+    padding: 6px 9px;
+    background: var(--panel-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(212, 166, 86, 0.4);
+    border-radius: 12px;
+    scrollbar-width: none;
+  }
+  .history-bar::-webkit-scrollbar { display: none; }
+  .history-bar.empty { display: none; }
+
+  .hist-chip {
+    flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: clamp(11px, 1.05vw, 13.5px);
+    font-weight: 600;
+    color: #f4efe6;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .hist-chip .hx { color: var(--blue-glow); }
+  .hist-chip .hy { color: var(--gold-glow); }
+  .hist-chip.err .hy { color: var(--danger); }
+
+  /* Error / Info Toast above machine */
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: 11.5%;
+    transform: translateX(-50%) translateY(-10px);
+    background: rgba(160, 28, 28, 0.92);
+    border: 1.5px solid rgba(255, 130, 130, 0.85);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 12px;
+    font-size: clamp(12px, 1.3vw, 16px);
+    font-weight: 700;
+    z-index: 20;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+    text-align: center;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .toast.info {
+    background: rgba(18, 42, 54, 0.94);
+    border-color: var(--brass);
+    color: var(--brass-light);
+  }
+
+  /* Modal for f(x) Mystery or Custom Formula */
+  .modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 12, 16, 0.68);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 30;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: #14232b;
+    border: 2px solid var(--brass);
+    border-radius: 18px;
+    padding: 18px 22px;
+    width: min(440px, 92%);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  }
+  .modal-card h3 {
+    margin: 0 0 10px;
+    color: var(--brass-light);
+    font-size: 19px;
+  }
+  .modal-card p {
+    margin: 0 0 12px;
+    font-size: 14px;
+    color: #cfd8dc;
+    line-height: 1.4;
+  }
+  .modal-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .modal-input {
+    flex: 1;
+    background: #0b1419;
+    border: 1.5px solid rgba(212, 166, 86, 0.6);
+    border-radius: 10px;
+    color: #fff;
+    padding: 9px 12px;
+    font-size: 16px;
+    font-weight: 600;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, #2ecc71, #1e9e54);
+    border: none;
+    color: #fff;
+    font-weight: 700;
+    padding: 9px 15px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .btn-secondary {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f4efe6;
+    font-weight: 600;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+
+  /* Fallback banner if machine.jpg is missing */
+  #missing-img-banner {
+    position: absolute;
+    inset: 0;
+    background: rgba(12, 22, 28, 0.92);
+    z-index: 40;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    gap: 12px;
+  }
+  #missing-img-banner.show { display: flex; }
+  #missing-img-banner label {
+    background: var(--brass);
+    color: #111;
+    font-weight: 700;
+    padding: 10px 18px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  #missing-img-banner input { display: none; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div class="stage" id="stage">
+    <img id="bg-image" src="./machine.jpg" alt="La Machine à Fonctions" />
+    <canvas id="fx-canvas"></canvas>
+
+    <!-- Wheel touch area -->
+    <div id="wheel-hotspot" title="Faites tourner la roue des réels"></div>
+
+    <!-- 5 Function keys directly over the illustration -->
+    <button class="fn-hotspot" id="btn-fn-0" data-fn="custom" aria-label="Fonction mystère ou personnalisée"></button>
+    <button class="fn-hotspot active" id="btn-fn-1" data-fn="affine" aria-label="2x + 1"></button>
+    <button class="fn-hotspot" id="btn-fn-2" data-fn="square" aria-label="x au carré"></button>
+    <button class="fn-hotspot" id="btn-fn-3" data-fn="sqrt" aria-label="Racine carrée de x"></button>
+    <button class="fn-hotspot" id="btn-fn-4" data-fn="inv" aria-label="1 sur x"></button>
+
+    <!-- Emerald green launch button -->
+    <button id="launch-btn" aria-label="Lancer la machine"></button>
+
+    <!-- Top HUD -->
+    <div class="top-hud">
+      <div class="hud-group">
+        <div class="active-fn-pill">
+          <span>Fonction :</span>
+          <span class="formula" id="active-fn-label">f(x) = 2x + 1</span>
+        </div>
+        <button class="hud-btn accent" id="mystery-reveal-btn" style="display:none;">Révéler</button>
+      </div>
+      <div class="hud-group">
+        <button class="hud-btn" id="sound-btn">Son : ON</button>
+        <button class="hud-btn" id="fullscreen-btn">Plein écran</button>
+      </div>
+    </div>
+
+    <!-- Wheel Controls -->
+    <div class="wheel-controls">
+      <div class="wheel-top-row">
+        <span class="x-label">x =</span>
+        <button class="nudge-btn" id="prev-val-btn" aria-label="Valeur précédente">−</button>
+        <input type="text" class="x-input" id="x-input" value="3" inputmode="text" aria-label="Saisir un nombre réel" />
+        <button class="nudge-btn" id="next-val-btn" aria-label="Valeur suivante">+</button>
+      </div>
+      <div class="mode-pills" id="mode-pills">
+        <button class="mode-pill active" data-mode="integers">Entiers</button>
+        <button class="mode-pill" data-mode="decimals">Décimaux</button>
+        <button class="mode-pill" data-mode="large">Grands</button>
+        <button class="mode-pill" data-mode="special">π, √2…</button>
+      </div>
+    </div>
+
+    <!-- History Ribbon -->
+    <div class="history-bar empty" id="history-bar"></div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Modal for f(x) button -->
+    <div class="modal-backdrop" id="fn-modal">
+      <div class="modal-card">
+        <h3>Bouton f(x) : Mystère ou Formule libre</h3>
+        <p>Choisissez une <strong>Fonction Mystère</strong> à faire deviner à vos élèves, ou saisissez votre propre expression en <code>x</code> (ex : <code>3*x - 2</code>, <code>x^2 - 4</code>, <code>abs(x)</code>, <code>sin(x)</code>).</p>
+        <div class="modal-row">
+          <input type="text" class="modal-input" id="custom-formula-input" placeholder="Ex : 3x - 2 ou x^2 - 1" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-secondary" id="modal-cancel">Fermer</button>
+          <button class="btn-secondary" id="modal-mystery" style="border-color: var(--amber); color: var(--amber);">Nouvelle Mystère (?)</button>
+          <button class="btn-primary" id="modal-apply">Appliquer la formule</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fallback if machine.jpg not found -->
+    <div id="missing-img-banner">
+      <h2>Image <code>machine.jpg</code> introuvable</h2>
+      <p>Placez <code>machine.jpg</code> dans le même dossier que <code>index.html</code>, ou sélectionnez-la ci-dessous :</p>
+      <label>
+        Choisir machine.jpg
+        <input type="file" id="img-file-picker" accept="image/*" />
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =========================================================
+     1. CALIBRATED LANDMARKS ON machine.jpg (16:9 normalized)
+     ========================================================= */
+  const POS = {
+    wheel:   { cx: 0.168, cy: 0.502, rx: 0.088, ry: 0.215, skewY: -0.06 },
+    funnel:  { x: 0.352, y: 0.530 },
+    gauge:   { cx: 0.537, cy: 0.388, r: 0.023 },
+    chimney: { x: 0.496, y: 0.156 },
+    chute:   { x: 0.818, y: 0.618 },
+    basket:  { x: 0.870, y: 0.728 }
+  };
+
+  /* =========================================================
+     2. REAL NUMBER PRESETS FOR THE WHEEL
+     ========================================================= */
+  const WHEEL_SETS = {
+    integers: [
+      { label: "-5", val: -5 }, { label: "-4", val: -4 }, { label: "-3", val: -3 },
+      { label: "-2", val: -2 }, { label: "-1", val: -1 }, { label: "0", val: 0 },
+      { label: "1", val: 1 },   { label: "2", val: 2 },   { label: "3", val: 3 },
+      { label: "4", val: 4 },   { label: "5", val: 5 },   { label: "10", val: 10 }
+    ],
+    decimals: [
+      { label: "-3,5", val: -3.5 }, { label: "-2,5", val: -2.5 }, { label: "-1,5", val: -1.5 },
+      { label: "-0,5", val: -0.5 }, { label: "-0,25", val: -0.25 }, { label: "0", val: 0 },
+      { label: "0,25", val: 0.25 }, { label: "0,5", val: 0.5 },   { label: "1,5", val: 1.5 },
+      { label: "2,25", val: 2.25 }, { label: "3,5", val: 3.5 },   { label: "4,75", val: 4.75 }
+    ],
+    large: [
+      { label: "-100", val: -100 }, { label: "-50", val: -50 }, { label: "-25", val: -25 },
+      { label: "-12", val: -12 },   { label: "-7", val: -7 },   { label: "0", val: 0 },
+      { label: "9", val: 9 },       { label: "16", val: 16 },   { label: "25", val: 25 },
+      { label: "50", val: 50 },     { label: "100", val: 100 }, { label: "144", val: 144 }
+    ],
+    special: [
+      { label: "-π", val: -Math.PI },      { label: "-√2", val: -Math.SQRT2 },
+      { label: "-1/2", val: -0.5 },        { label: "-1/3", val: -1/3 },
+      { label: "0", val: 0 },              { label: "1/4", val: 0.25 },
+      { label: "1/2", val: 0.5 },          { label: "√2", val: Math.SQRT2 },
+      { label: "φ", val: (1+Math.sqrt(5))/2 }, { label: "√3", val: Math.sqrt(3) },
+      { label: "e", val: Math.E },         { label: "π", val: Math.PI }
+    ]
+  };
+
+  const MYSTERY_POOL = [
+    { label: "3x − 2", fn: x => 3 * x - 2 },
+    { label: "x² − 1", fn: x => x * x - 1 },
+    { label: "−2x + 5", fn: x => -2 * x + 5 },
+    { label: "0,5x + 3", fn: x => 0.5 * x + 3 },
+    { label: "x³", fn: x => x * x * x },
+    { label: "|x| + 1", fn: x => Math.abs(x) + 1 }
+  ];
+
+  /* =========================================================
+     3. STATE
+     ========================================================= */
+  let currentMode = "integers";
+  let wheelItems = WHEEL_SETS.integers.slice();
+  let wheelAngle = 0;       // continuous index angle (in steps)
+  let wheelVelocity = 0;
+  let selectedIndex = 8;    // starts on "3"
+  let customInputVal = null; // when user types an arbitrary real not on wheel
+  let customInputLabel = null;
+
+  let activeFnKey = "affine";
+  let mysteryCurrent = MYSTERY_POOL[0];
+  let mysteryRevealed = false;
+  let customExprText = "3x - 2";
+  let customFnEval = x => 3 * x - 2;
+  let isCustomMystery = true;
+
+  let soundEnabled = true;
+  let audioCtx = null;
+  let isRunning = false;
+  let historyList = [];
+
+  // Visual animation state
+  let animPhase = "idle"; // idle | suction | process | output | error
+  let animStart = 0;
+  let animData = null;
+  let gaugeAngle = -0.65;
+  let gaugeTarget = -0.65;
+  let particles = [];
+  let steamPuffs = [];
+  let lastResultDisplay = null; // keeps glowing gently in the basket
+
+  /* =========================================================
+     4. DOM REFERENCES
+     ========================================================= */
+  const stage = document.getElementById("stage");
+  const bgImg = document.getElementById("bg-image");
+  const canvas = document.getElementById("fx-canvas");
+  const ctx = canvas.getContext("2d");
+  const wheelHotspot = document.getElementById("wheel-hotspot");
+  const xInput = document.getElementById("x-input");
+  const launchBtn = document.getElementById("launch-btn");
+  const activeFnLabel = document.getElementById("active-fn-label");
+  const mysteryRevealBtn = document.getElementById("mystery-reveal-btn");
+  const soundBtn = document.getElementById("sound-btn");
+  const fullscreenBtn = document.getElementById("fullscreen-btn");
+  const historyBar = document.getElementById("history-bar");
+  const toastEl = document.getElementById("toast");
+  const fnModal = document.getElementById("fn-modal");
+  const customFormulaInput = document.getElementById("custom-formula-input");
+  const missingBanner = document.getElementById("missing-img-banner");
+
+  bgImg.addEventListener("error", () => missingBanner.classList.add("show"));
+  bgImg.addEventListener("load", () => missingBanner.classList.remove("show"));
+  document.getElementById("img-file-picker").addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    bgImg.src = URL.createObjectURL(file);
+  });
+
+  /* =========================================================
+     5. WEB AUDIO SYNTHESIS (Auto-unlocked on first iPad tap)
+     ========================================================= */
+  function unlockAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+  }
+  window.addEventListener("pointerdown", unlockAudio, { passive: true });
+
+  function playTick() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.03);
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  function playButtonClick() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(680, now + 0.055);
+    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  function playSuction() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(580, now + 0.72);
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = "bandpass";
+    filter.frequency.setValueAtTime(400, now);
+    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.72);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.11, now + 0.15);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    osc.connect(filter).connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.78);
+  }
+
+  function playRumble() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(75, now);
+    osc.frequency.linearRampToValueAtTime(105, now + 0.9);
+    gain.gain.setValueAtTime(0.01, now);
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 1.0);
+  }
+
+  function playSuccessChime() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.065);
+      gain.gain.setValueAtTime(0.001, now + i * 0.065);
+      gain.gain.linearRampToValueAtTime(0.12, now + i * 0.065 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.45);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.48);
+    });
+  }
+
+  function playErrorBuzz() {
+    if (!soundEnabled || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    [165, 130].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, now + i * 0.16);
+      gain.gain.setValueAtTime(0.12, now + i * 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.16 + 0.25);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now + i * 0.16);
+      osc.stop(now + i * 0.16 + 0.28);
+    });
+  }
+
+  /* =========================================================
+     6. MATH PARSING & FORMATTING
+     ========================================================= */
+  function parseRealInput(raw) {
+    let s = String(raw).trim().replace(/,/g, ".").replace(/−/g, "-").replace(/\s+/g, "");
+    if (!s) return null;
+    s = s.replace(/π/gi, "Math.PI")
+         .replace(/\bpi\b/gi, "Math.PI")
+         .replace(/φ/g, "((1+Math.sqrt(5))/2)")
+         .replace(/√(\d+(\.\d+)?)/g, "Math.sqrt($1)")
+         .replace(/sqrt\(/gi, "Math.sqrt(")
+         .replace(/\be\b/g, "Math.E")
+         .replace(/\^/g, "**");
+    if (!/^[0-9+\-*/().MathPIEQRTsq_]+$/i.test(s.replace(/Math\.(PI|E|sqrt)/g, ""))) {
+      return null;
+    }
+    try {
+      const val = Function('"use strict"; return (' + s + ');')();
+      return (typeof val === "number" && isFinite(val)) ? val : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function compileFormula(expr) {
+    let s = expr.trim().replace(/,/g, ".").replace(/−/g, "-");
+    // implicit multiplication: 2x -> 2*x, 2(x+1) -> 2*(x+1), x(x+1) -> x*(x+1)
+    s = s.replace(/(\d)([a-zA-Z(])/g, "$1*$2")
+         .replace(/(\))(\d|[a-zA-Z(])/g, "$1*$2")
+         .replace(/\^/g, "**")
+         .replace(/\b(sin|cos|tan|sqrt|abs|log|exp|round|floor|ceil)\b/gi, m => "Math." + m.toLowerCase())
+         .replace(/\bpi\b|π/gi, "Math.PI");
+    const fn = Function("x", '"use strict"; return (' + s + ');');
+    // Test call
+    fn(2);
+    return fn;
+  }
+
+  function formatNumber(n) {
+    if (!isFinite(n)) return "Indéfini";
+    if (Math.abs(n) < 1e-11) return "0";
+    if (Math.abs(n) >= 1e7 || (Math.abs(n) > 0 && Math.abs(n) < 1e-4)) {
+      return n.toExponential(2).replace(".", ",");
+    }
+    const rounded = Math.round(n * 10000) / 10000;
+    return String(rounded).replace(".", ",").replace("-", "−");
+  }
+
+  function evaluateActiveFunction(x) {
+    if (activeFnKey === "affine") {
+      return { ok: true, y: 2 * x + 1 };
+    }
+    if (activeFnKey === "square") {
+      return { ok: true, y: x * x };
+    }
+    if (activeFnKey === "sqrt") {
+      if (x < 0) return { ok: false, reason: "Valeur interdite : on ne peut pas calculer √x pour x < 0 dans ℝ !" };
+      return { ok: true, y: Math.sqrt(x) };
+    }
+    if (activeFnKey === "inv") {
+      if (Math.abs(x) < 1e-12) return { ok: false, reason: "Valeur interdite : impossible de diviser par 0 !" };
+      return { ok: true, y: 1 / x };
+    }
+    // custom / mystery
+    try {
+      const fn = isCustomMystery ? mysteryCurrent.fn : customFnEval;
+      const y = fn(x);
+      if (typeof y !== "number" || !isFinite(y)) {
+        return { ok: false, reason: "Valeur interdite : cette valeur n'a pas d'image réelle." };
+      }
+      return { ok: true, y };
+    } catch {
+      return { ok: false, reason: "Erreur de calcul pour cette fonction." };
+    }
+  }
+
+  function getActiveX() {
+    if (customInputVal !== null) {
+      return { val: customInputVal, label: customInputLabel };
+    }
+    const n = wheelItems.length;
+    const idx = ((Math.round(wheelAngle) % n) + n) % n;
+    return wheelItems[idx];
+  }
+
+  function updateXInputFromWheel() {
+    customInputVal = null;
+    customInputLabel = null;
+    const item = getActiveX();
+    xInput.value = item.label;
+  }
+
+  function updateFunctionLabel() {
+    mysteryRevealBtn.style.display = "none";
+    if (activeFnKey === "affine") {
+      activeFnLabel.textContent = "f(x) = 2x + 1";
+    } else if (activeFnKey === "square") {
+      activeFnLabel.textContent = "f(x) = x²";
+    } else if (activeFnKey === "sqrt") {
+      activeFnLabel.textContent = "f(x) = √x";
+    } else if (activeFnKey === "inv") {
+      activeFnLabel.textContent = "f(x) = 1/x";
+    } else if (isCustomMystery) {
+      activeFnLabel.textContent = mysteryRevealed ? `Mystère : f(x) = ${mysteryCurrent.label}` : "f(x) = ? (Mystère)";
+      mysteryRevealBtn.style.display = "inline-block";
+      mysteryRevealBtn.textContent = mysteryRevealed ? "Nouvelle" : "Révéler";
+    } else {
+      activeFnLabel.textContent = `f(x) = ${customExprText}`;
+    }
+  }
+
+  let toastTimer = null;
+  function showToast(msg, isInfo = false) {
+    toastEl.textContent = msg;
+    toastEl.className = "toast show" + (isInfo ? " info" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 3400);
+  }
+
+  /* =========================================================
+     7. INTERACTIVE WHEEL (Pointer drag + inertia + wheel)
+     ========================================================= */
+  wheelAngle = selectedIndex;
+  updateXInputFromWheel();
+
+  let dragging = false;
+  let lastPointerAngle = 0;
+  let lastTickIndex = selectedIndex;
+
+  function getPointerAngle(e) {
+    const rect = stage.getBoundingClientRect();
+    const cx = rect.left + rect.width * POS.wheel.cx;
+    const cy = rect.top + rect.height * POS.wheel.cy;
+    return Math.atan2(e.clientY - cy, e.clientX - cx);
+  }
+
+  wheelHotspot.addEventListener("pointerdown", e => {
+    if (isRunning) return;
+    unlockAudio();
+    dragging = true;
+    wheelVelocity = 0;
+    lastPointerAngle = getPointerAngle(e);
+    wheelHotspot.setPointerCapture(e.pointerId);
+  });
+
+  wheelHotspot.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const ang = getPointerAngle(e);
+    let delta = ang - lastPointerAngle;
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    lastPointerAngle = ang;
+
+    const steps = (delta / (Math.PI * 2)) * wheelItems.length;
+    wheelAngle -= steps;
+    wheelVelocity = -steps;
+
+    const curIdx = Math.round(wheelAngle);
+    if (curIdx !== lastTickIndex) {
+      lastTickIndex = curIdx;
+      playTick();
+      updateXInputFromWheel();
+    }
+  });
+
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+  }
+  wheelHotspot.addEventListener("pointerup", endDrag);
+  wheelHotspot.addEventListener("pointercancel", endDrag);
+
+  wheelHotspot.addEventListener("wheel", e => {
+    e.preventDefault();
+    if (isRunning) return;
+    const dir = e.deltaY > 0 ? 1 : -1;
+    wheelAngle = Math.round(wheelAngle) + dir;
+    playTick();
+    updateXInputFromWheel();
+  }, { passive: false });
+
+  document.getElementById("prev-val-btn").addEventListener("click", () => {
+    if (isRunning) return;
+    wheelAngle = Math.round(wheelAngle) - 1;
+    playTick();
+    updateXInputFromWheel();
+  });
+
+  document.getElementById("next-val-btn").addEventListener("click", () => {
+    if (isRunning) return;
+    wheelAngle = Math.round(wheelAngle) + 1;
+    playTick();
+    updateXInputFromWheel();
+  });
+
+  xInput.addEventListener("change", () => {
+    const val = parseRealInput(xInput.value);
+    if (val === null) {
+      showToast("Saisissez un nombre réel valide (ex : -3,5 ; 12 ; pi ; √2)");
+      updateXInputFromWheel();
+      return;
+    }
+    customInputVal = val;
+    customInputLabel = xInput.value.trim().replace(".", ",");
+  });
+
+  xInput.addEventListener("keydown", e => {
+    if (e.key === "Enter") {
+      xInput.blur();
+      triggerMachine();
+    }
+  });
+
+  // Number set mode pills
+  document.querySelectorAll(".mode-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (isRunning) return;
+      document.querySelectorAll(".mode-pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentMode = btn.dataset.mode;
+      wheelItems = WHEEL_SETS[currentMode].slice();
+      wheelAngle = Math.min(8, wheelItems.length - 1);
+      playButtonClick();
+      updateXInputFromWheel();
+    });
+  });
+
+  /* =========================================================
+     8. FUNCTION BUTTONS & MODAL
+     ========================================================= */
+  document.querySelectorAll(".fn-hotspot").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (isRunning) return;
+      unlockAudio();
+      playButtonClick();
+      const fnKey = btn.dataset.fn;
+      document.querySelectorAll(".fn-hotspot").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeFnKey = fnKey;
+
+      if (fnKey === "custom") {
+        customFormulaInput.value = isCustomMystery ? "" : customExprText;
+        fnModal.classList.add("open");
+      }
+      updateFunctionLabel();
+    });
+  });
+
+  document.getElementById("modal-cancel").addEventListener("click", () => {
+    fnModal.classList.remove("open");
+  });
+
+  document.getElementById("modal-mystery").addEventListener("click", () => {
+    isCustomMystery = true;
+    mysteryRevealed = false;
+    mysteryCurrent = MYSTERY_POOL[Math.floor(Math.random() * MYSTERY_POOL.length)];
+    updateFunctionLabel();
+    fnModal.classList.remove("open");
+    showToast("Nouvelle Fonction Mystère chargée ! Testez plusieurs valeurs de x.", true);
+  });
+
+  document.getElementById("modal-apply").addEventListener("click", () => {
+    const raw = customFormulaInput.value.trim();
+    if (!raw) {
+      showToast("Entrez une formule en x, par exemple : 3x - 2");
+      return;
+    }
+    try {
+      customFnEval = compileFormula(raw);
+      customExprText = raw;
+      isCustomMystery = false;
+      updateFunctionLabel();
+      fnModal.classList.remove("open");
+      showToast(`Fonction f(x) = ${raw} activée !`, true);
+    } catch {
+      showToast("Formule non reconnue. Essayez par exemple : 3x - 2 ou x^2 + 1");
+    }
+  });
+
+  mysteryRevealBtn.addEventListener("click", () => {
+    if (!mysteryRevealed) {
+      mysteryRevealed = true;
+      updateFunctionLabel();
+      playSuccessChime();
+    } else {
+      mysteryRevealed = false;
+      mysteryCurrent = MYSTERY_POOL[Math.floor(Math.random() * MYSTERY_POOL.length)];
+      updateFunctionLabel();
+      showToast("Nouvelle Fonction Mystère activée !", true);
+    }
+  });
+
+  /* =========================================================
+     9. LAUNCH SEQUENCE
+     ========================================================= */
+  function triggerMachine() {
+    if (isRunning) return;
+    unlockAudio();
+
+    // Sync typed input if user edited it without blurring
+    const typedVal = parseRealInput(xInput.value);
+    const wheelItem = getActiveX();
+    if (typedVal !== null && xInput.value.trim() !== wheelItem.label) {
+      customInputVal = typedVal;
+      customInputLabel = xInput.value.trim().replace(".", ",");
+    }
+
+    const inputObj = getActiveX();
+    const res = evaluateActiveFunction(inputObj.val);
+
+    isRunning = true;
+    launchBtn.disabled = true;
+    launchBtn.classList.add("pressed");
+    setTimeout(() => launchBtn.classList.remove("pressed"), 180);
+
+    animData = {
+      xLabel: inputObj.label,
+      xVal: inputObj.val,
+      ok: res.ok,
+      yVal: res.ok ? res.y : null,
+      yLabel: res.ok ? formatNumber(res.y) : "✕",
+      reason: res.reason || "",
+      fnName: activeFnLabel.textContent
+    };
+
+    animPhase = "suction";
+    animStart = performance.now();
+    playSuction();
+
+    // Phase 2: Black box processing
+    setTimeout(() => {
+      animPhase = "process";
+      animStart = performance.now();
+      stage.classList.add("rumble");
+      gaugeTarget = res.ok ? 0.85 : 1.25;
+      playRumble();
+    }, 820);
+
+    // Phase 3: Output or Error
+    setTimeout(() => {
+      stage.classList.remove("rumble");
+      animStart = performance.now();
+      if (res.ok) {
+        animPhase = "output";
+        gaugeTarget = -0.35;
+        playSuccessChime();
+        spawnGoldenBurst();
+        lastResultDisplay = {
+          yLabel: animData.yLabel,
+          xLabel: animData.xLabel,
+          time: performance.now()
+        };
+      } else {
+        animPhase = "error";
+        gaugeTarget = -1.1;
+        playErrorBuzz();
+        spawnErrorSmoke();
+        showToast(res.reason, false);
+        lastResultDisplay = null;
+      }
+      addHistory(animData);
+    }, 1820);
+
+    // Return to idle
+    setTimeout(() => {
+      animPhase = "idle";
+      gaugeTarget = -0.65;
+      isRunning = false;
+      launchBtn.disabled = false;
+    }, 2850);
+  }
+
+  launchBtn.addEventListener("click", triggerMachine);
+
+  function addHistory(item) {
+    historyList.unshift(item);
+    if (historyList.length > 8) historyList.pop();
+    historyBar.classList.remove("empty");
+    historyBar.innerHTML = "";
+    historyList.forEach(h => {
+      const chip = document.createElement("button");
+      chip.className = "hist-chip" + (h.ok ? "" : " err");
+      chip.innerHTML = `<span class="hx">${h.xLabel}</span> ↦ <span class="hy">${h.yLabel}</span>`;
+      chip.title = h.fnName;
+      chip.addEventListener("click", () => {
+        if (isRunning) return;
+        customInputVal = h.xVal;
+        customInputLabel = h.xLabel;
+        xInput.value = h.xLabel;
+        triggerMachine();
+      });
+      historyBar.appendChild(chip);
+    });
+  }
+
+  /* =========================================================
+     10. HUD CONTROLS (Sound + Fullscreen)
+     ========================================================= */
+  soundBtn.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundBtn.textContent = soundEnabled ? "Son : ON" : "Son : OFF";
+  });
+
+  fullscreenBtn.addEventListener("click", () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  /* =========================================================
+     11. PARTICLES & CANVAS RENDER LOOP
+     ========================================================= */
+  function resizeCanvas() {
+    const rect = stage.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+  resizeCanvas();
+
+  function spawnGoldenBurst() {
+    const W = stage.clientWidth;
+    const H = stage.clientHeight;
+    const bx = W * POS.basket.x;
+    const by = H * POS.basket.y;
+    for (let i = 0; i < 34; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 1.2 + Math.random() * 4.2;
+      particles.push({
+        x: bx + (Math.random() - 0.5) * 24,
+        y: by + (Math.random() - 0.5) * 20,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 1.5,
+        r: 1.5 + Math.random() * 3.2,
+        life: 1,
+        decay: 0.015 + Math.random() * 0.018,
+        color: Math.random() > 0.35 ? "#ffd86b" : "#fff7d1"
+      });
+    }
+  }
+
+  function spawnErrorSmoke() {
+    const W = stage.clientWidth;
+    const H = stage.clientHeight;
+    for (let i = 0; i < 18; i++) {
+      steamPuffs.push({
+        x: W * POS.chimney.x + (Math.random() - 0.5) * 18,
+        y: H * POS.chimney.y,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -1.6 - Math.random() * 1.8,
+        r: 10 + Math.random() * 16,
+        life: 1,
+        decay: 0.012 + Math.random() * 0.008,
+        dark: true
+      });
+    }
+  }
+
+  function drawWheelNumbers(W, H) {
+    const cx = W * POS.wheel.cx;
+    const cy = H * POS.wheel.cy;
+    const rx = W * POS.wheel.rx;
+    const ry = H * POS.wheel.ry;
+    const n = wheelItems.length;
+
+    ctx.save();
+    for (let i = 0; i < n; i++) {
+      // Position item i so that selected (wheelAngle) sits at angle 0 (3 o'clock, facing the funnel!)
+      const rel = i - wheelAngle;
+      const theta = (rel / n) * Math.PI * 2;
+      const x = cx + Math.cos(theta) * rx;
+      const y = cy + Math.sin(theta) * ry + Math.cos(theta) * rx * POS.wheel.skewY;
+
+      // Distance from 3 o'clock (selection point)
+      const cosA = Math.cos(theta);
+      const isSelected = cosA > 0.94 && customInputVal === null;
+
+      ctx.save();
+      ctx.translate(x, y);
+      const fontSize = Math.max(12, Math.round(W * (isSelected ? 0.022 : 0.0165)));
+      ctx.font = `800 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (isSelected) {
+        ctx.shadowColor = "rgba(88, 200, 255, 0.95)";
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = "#e8f8ff";
+      } else {
+        ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+        ctx.shadowBlur = 4;
+        ctx.fillStyle = "rgba(255, 240, 210, 0.88)";
+      }
+      ctx.fillText(wheelItems[i].label, 0, 0);
+      ctx.restore();
+    }
+
+    // Glowing indicator bracket at 3 o'clock facing the funnel
+    const selX = cx + rx * 1.13;
+    const selY = cy + rx * POS.wheel.skewY;
+    ctx.beginPath();
+    ctx.arc(selX, selY, Math.max(4, W * 0.0045), 0, Math.PI * 2);
+    ctx.fillStyle = "#58c8ff";
+    ctx.shadowColor = "#58c8ff";
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGaugeNeedle(W, H) {
+    gaugeAngle += (gaugeTarget - gaugeAngle) * 0.08;
+    const cx = W * POS.gauge.cx;
+    const cy = H * POS.gauge.cy;
+    const len = W * POS.gauge.r * 0.82;
+    const jitter = animPhase === "process" ? (Math.random() - 0.5) * 0.14 : 0;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(gaugeAngle + jitter);
+    ctx.strokeStyle = "#b82525";
+    ctx.lineWidth = Math.max(2, W * 0.0022);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-len * 0.25, 0);
+    ctx.lineTo(len, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = "#2b1f14";
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(2.5, W * 0.0028), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSuctionVortex(W, H, t) {
+    const startX = W * (POS.wheel.cx + POS.wheel.rx * 1.05);
+    const startY = H * POS.wheel.cy;
+    const endX = W * POS.funnel.x;
+    const endY = H * POS.funnel.y;
+
+    // Swirling blue rings
+    ctx.save();
+    for (let r = 0; r < 5; r++) {
+      const p = ((t * 2.4 + r * 0.2) % 1);
+      const x = startX + (endX - startX) * p;
+      const y = startY + (endY - startY) * p;
+      const radY = (1 - p * 0.65) * H * 0.085;
+      const radX = radY * 0.36;
+      ctx.strokeStyle = `rgba(92, 206, 255, ${(1 - p) * 0.72})`;
+      ctx.lineWidth = Math.max(2, W * 0.0028);
+      ctx.shadowColor = "#38b6ff";
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(x, y, radX, radY, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Curved energy streamlines
+    for (let s = -2; s <= 2; s++) {
+      ctx.beginPath();
+      ctx.moveTo(startX, startY + s * H * 0.032);
+      ctx.quadraticCurveTo(
+        (startX + endX) / 2,
+        (startY + endY) / 2 + s * H * 0.015 * Math.sin(t * 14 + s),
+        endX,
+        endY + s * H * 0.006
+      );
+      ctx.strokeStyle = `rgba(140, 226, 255, ${0.42 * (1 - Math.abs(s) * 0.18)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Flying glowing blue number x being sucked in
+    const ease = t * t * (2.4 - 1.4 * t);
+    const nx = startX + (endX - startX) * Math.min(1, ease);
+    const ny = startY + (endY - startY) * Math.min(1, ease) + Math.sin(t * Math.PI * 4) * (1 - t) * 10;
+    const scale = 1 - 0.65 * Math.min(1, ease);
+
+    ctx.translate(nx, ny);
+    ctx.scale(scale, scale);
+    ctx.font = `900 ${Math.round(W * 0.052)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#2cb5ff";
+    ctx.shadowBlur = 26;
+    ctx.fillStyle = "#e6f8ff";
+    ctx.strokeStyle = "#48c2ff";
+    ctx.lineWidth = 3;
+    ctx.strokeText(animData.xLabel, 0, 0);
+    ctx.fillText(animData.xLabel, 0, 0);
+    ctx.restore();
+  }
+
+  function drawOutputNumber(W, H, t) {
+    const cx = W * POS.chute.x;
+    const cy = H * POS.chute.y;
+    const bx = W * POS.basket.x;
+    const by = H * POS.basket.y;
+
+    const p = Math.min(1, t);
+    const ease = 1 - Math.pow(1 - p, 3);
+    const x = cx + (bx - cx) * ease;
+    const y = cy + (by - cy) * ease - Math.sin(p * Math.PI) * H * 0.05;
+    const scale = 0.45 + 0.55 * ease;
+
+    drawGlowingGoldNumber(W, x, y, animData.yLabel, scale);
+  }
+
+  function drawGlowingGoldNumber(W, x, y, text, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    const len = text.length;
+    const baseSize = len > 5 ? 0.032 : (len > 3 ? 0.042 : 0.058);
+    ctx.font = `900 ${Math.round(W * baseSize)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "#ffaa00";
+    ctx.shadowBlur = 30;
+    ctx.strokeStyle = "#ffbe3b";
+    ctx.lineWidth = 3.5;
+    ctx.fillStyle = "#fff8dc";
+    ctx.strokeText(text, 0, 0);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+
+  function render(now) {
+    const W = stage.clientWidth;
+    const H = stage.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+
+    // Wheel inertia & gentle snap
+    if (!dragging) {
+      if (Math.abs(wheelVelocity) > 0.004) {
+        wheelAngle += wheelVelocity;
+        wheelVelocity *= 0.91;
+        const curIdx = Math.round(wheelAngle);
+        if (curIdx !== lastTickIndex) {
+          lastTickIndex = curIdx;
+          playTick();
+          updateXInputFromWheel();
+        }
+      } else {
+        const target = Math.round(wheelAngle);
+        wheelAngle += (target - wheelAngle) * 0.18;
+      }
+    }
+
+    // Draw wheel labels & gauge needle
+    drawWheelNumbers(W, H);
+    drawGaugeNeedle(W, H);
+
+    // Spawn gentle steam while processing
+    if (animPhase === "process" && Math.random() < 0.38) {
+      steamPuffs.push({
+        x: W * POS.chimney.x + (Math.random() - 0.5) * 12,
+        y: H * POS.chimney.y,
+        vx: (Math.random() - 0.5) * 0.8,
+        vy: -1.1 - Math.random() * 1.1,
+        r: 8 + Math.random() * 12,
+        life: 1,
+        decay: 0.016,
+        dark: false
+      });
+    }
+
+    // Update & draw steam puffs
+    for (let i = steamPuffs.length - 1; i >= 0; i--) {
+      const p = steamPuffs[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.r += 0.35;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        steamPuffs.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      const grad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r);
+      if (p.dark) {
+        grad.addColorStop(0, `rgba(75, 70, 75, ${p.life * 0.72})`);
+        grad.addColorStop(1, "rgba(40, 35, 40, 0)");
+      } else {
+        grad.addColorStop(0, `rgba(255, 255, 255, ${p.life * 0.65})`);
+        grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Active animation phases
+    if (animPhase === "suction" && animData) {
+      const t = Math.min(1, (now - animStart) / 800);
+      drawSuctionVortex(W, H, t);
+    } else if (animPhase === "output" && animData) {
+      const t = Math.min(1, (now - animStart) / 700);
+      drawOutputNumber(W, H, t);
+    } else if (lastResultDisplay && animPhase === "idle") {
+      // Gentle floating gold result resting above the basket
+      const bob = Math.sin(now * 0.003) * 4;
+      drawGlowingGoldNumber(W, W * POS.basket.x, H * POS.basket.y + bob, lastResultDisplay.yLabel, 1);
+    }
+
+    // Update & draw golden sparks
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.06;
+      p.life -= p.decay;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = "#ffaa00";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    requestAnimationFrame(render);
+  }
+
+  requestAnimationFrame(render);
+})();
+</script>
+</body>
+</html>
